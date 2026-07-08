@@ -3,24 +3,28 @@ setlocal enabledelayedexpansion
 chcp 65001 >nul
 title custom-office-client-win - 环境安装
 
+:: ============================================================
+:: 获取脚本所在目录 (工程根目录)
+:: ============================================================
+set "PROJECT_ROOT=%~dp0"
+set "PROJECT_ROOT=%PROJECT_ROOT:~0,-1%"
+set "CACHE_DIR=%PROJECT_ROOT%\..\custom-office-client-win-big"
+
 echo.
 echo ================================================================
 echo   custom-office-client-win 初始环境安装脚本
 echo   ONLYOFFICE Desktop Editors v8.2.2 (内核 v9.2.1)
 echo ================================================================
 echo.
+echo   工程目录: %PROJECT_ROOT%
+echo   缓存目录: %CACHE_DIR%
+echo.
 echo 此脚本将完成以下操作:
 echo   1. 检查开发环境 (Git / Python / Node.js / MSVC / Qt)
 echo   2. 初始化 Git 子模块
-echo   3. 下载被 .gitignore 忽略的第三方大文件
-echo      - CEF (Chromium Embedded Framework)  ~186MB
-echo      - V8 JavaScript 引擎                 ~800MB
-echo      - Boost C++ 库                       ~170MB
-echo      - ICU, OpenSSL, libcurl 等
-echo   4. 编译 C++ 核心 + JavaScript SDK
+echo   3. 从本地缓存恢复被 .gitignore 忽略的大文件 (优先)
+echo   4. 如果缓存不存在则从网络下载 + 编译
 echo   5. 部署可运行的文件
-echo.
-echo 首次完整构建约需 1-2 小时，请耐心等待.
 echo.
 
 :: ============================================================
@@ -38,7 +42,7 @@ if not "%HTTP_PROXY%"=="" (
 :: ============================================================
 :: 步骤1: 环境检查
 :: ============================================================
-echo [1/5] 环境检查
+echo [1/6] 环境检查
 echo ------------------------------------------------------------
 
 set "HAS_ERROR=0"
@@ -135,16 +139,15 @@ echo.
 :: ============================================================
 :: 步骤2: Git 子模块初始化
 :: ============================================================
-echo [2/5] Git 子模块初始化
+echo [2/6] Git 子模块初始化
 echo ------------------------------------------------------------
 
 set "MAIN_DIR=DesktopEditors-v8.2.2"
 
-if exist "%MAIN_DIR%\.gitmodules" (
-    pushd "%MAIN_DIR%"
+if exist "%PROJECT_ROOT%\%MAIN_DIR%\.gitmodules" (
+    pushd "%PROJECT_ROOT%\%MAIN_DIR%"
     echo 拉取子模块 (core, sdkjs, web-apps, desktop-apps, desktop-sdk, dictionaries)...
 
-    :: 先初始化 build_tools 子模块 (如果有)
     git submodule update --init --recursive
 
     if !errorlevel! neq 0 (
@@ -161,31 +164,68 @@ if exist "%MAIN_DIR%\.gitmodules" (
 echo.
 
 :: ============================================================
-:: 步骤3: 安装 Python/Node 依赖
+:: 步骤3: 从本地缓存恢复大文件
 :: ============================================================
-echo [3/5] 安装脚本依赖
+echo [3/6] 从本地缓存恢复大文件
+echo ------------------------------------------------------------
+
+if exist "%CACHE_DIR%" (
+    echo 缓存目录已找到: %CACHE_DIR%
+    echo 正在恢复被 .gitignore 忽略的大文件...
+    echo.
+    echo 缓存目录内容:
+    dir /s "%CACHE_DIR%" 2>nul | findstr /i "ファイル 个文件"
+    echo.
+    echo 使用 robocopy 同步缓存到工程目录...
+    robocopy "%CACHE_DIR%" "%PROJECT_ROOT%" /E /NP /NDL /R:1 /W:1
+    echo.
+    echo [√] 大文件已从本地缓存恢复!
+) else (
+    echo [警告] 未找到本地缓存目录: %CACHE_DIR%
+    echo.
+    echo 缓存目录用于存放预先编译好的大文件 (>100MB):
+    echo   - V8 JavaScript 引擎编译产物 (~3GB)
+    echo   - CEF libcef.dll (~186MB)
+    echo   - Boost 库 (~170MB)
+    echo   - 预编译头文件 (.pch)
+    echo   - 静态库文件 (.lib)
+    echo   - 调试符号 (.pdb)
+    echo.
+    echo 如果你有其他同事编译好的缓存目录, 请将其复制到:
+    echo   %CACHE_DIR%
+    echo.
+    echo 否则将从网络下载和编译 (耗时 1-2 小时)...
+    echo.
+)
+
+echo.
+
+:: ============================================================
+:: 步骤4: 安装 Python/Node 依赖
+:: ============================================================
+echo [4/6] 安装脚本依赖
 echo ------------------------------------------------------------
 
 :: Python 依赖
-if exist "build_tools\scripts\requirements.txt" (
+if exist "%PROJECT_ROOT%\build_tools\scripts\requirements.txt" (
     echo 安装 Python 构建依赖...
-    python -m pip install -r build_tools\scripts\requirements.txt -q
+    python -m pip install -r "%PROJECT_ROOT%\build_tools\scripts\requirements.txt" -q
     echo [√] Python 依赖已安装
 ) else (
     echo [!] 未找到 build_tools\scripts\requirements.txt
 )
 
 :: Node.js 依赖
-if exist "%MAIN_DIR%\sdkjs\build\package.json" (
-    pushd "%MAIN_DIR%\sdkjs\build"
+if exist "%PROJECT_ROOT%\%MAIN_DIR%\sdkjs\build\package.json" (
+    pushd "%PROJECT_ROOT%\%MAIN_DIR%\sdkjs\build"
     echo 安装 sdkjs Node.js 依赖...
     call npm install --silent
     popd
     echo [√] sdkjs Node.js 依赖已安装
 )
 
-if exist "%MAIN_DIR%\web-apps\vendor\framework7-react\package.json" (
-    pushd "%MAIN_DIR%\web-apps\vendor\framework7-react"
+if exist "%PROJECT_ROOT%\%MAIN_DIR%\web-apps\vendor\framework7-react\package.json" (
+    pushd "%PROJECT_ROOT%\%MAIN_DIR%\web-apps\vendor\framework7-react"
     echo 安装 web-apps Node.js 依赖...
     call npm install --silent
     popd
@@ -195,12 +235,12 @@ if exist "%MAIN_DIR%\web-apps\vendor\framework7-react\package.json" (
 echo.
 
 :: ============================================================
-:: 步骤4: 配置构建参数
+:: 步骤5: 配置构建参数
 :: ============================================================
-echo [4/5] 配置构建参数
+echo [5/6] 配置构建参数
 echo ------------------------------------------------------------
 
-if not exist "build_tools\config" (
+if not exist "%PROJECT_ROOT%\build_tools\config" (
     echo 创建默认构建配置 (build_tools\config)...
 
     :: 检测 VS 版本
@@ -208,10 +248,6 @@ if not exist "build_tools\config" (
     if not "!VCVARS_VER!"=="" (
         echo !VCVARS_VER! | findstr /i "2022" >nul && set "VS_VER=2022"
     )
-
-    :: 检测 Qt 编译器标识
-    set "QT_COMPILER=msvc2019_64"
-    if "!VS_VER!"=="2022" set "QT_COMPILER=msvc2019_64"
 
     (
         echo update="0"
@@ -234,7 +270,7 @@ if not exist "build_tools\config" (
         echo siteUrl="127.0.0.1"
         echo multiprocess="1"
         echo sysroot="0"
-    ) > build_tools\config
+    ) > "%PROJECT_ROOT%\build_tools\config"
 
     echo [√] 构建配置已创建 (VS !VS_VER!)
 ) else (
@@ -244,12 +280,25 @@ if not exist "build_tools\config" (
 echo.
 
 :: ============================================================
-:: 步骤5: 构建 (下载依赖 + 编译)
+:: 步骤6: 构建 (下载依赖 + 编译)
 :: ============================================================
-echo [5/5] 构建
+echo [6/6] 构建
 echo ------------------------------------------------------------
 echo.
-echo 构建系统将自动:
+
+:: 检查缓存是否已恢复关键大文件
+set "CACHE_VALID=0"
+if exist "%PROJECT_ROOT%\%MAIN_DIR%\desktop-apps\win-linux\build\win_64\libcef.dll" set "CACHE_VALID=1"
+
+if "!CACHE_VALID!"=="1" (
+    echo [√] 缓存文件已就位, 跳过完整编译.
+    echo.
+    echo 如果运行时遇到 DLL 缺失, 请重新运行 install.bat 并选择完整构建.
+    echo.
+    goto BUILD_SKIP
+)
+
+echo 缓存未完全就位, 构建系统将自动:
 echo   - 从 GitHub ONLYOFFICE-data 仓库下载 CEF 预编译包 (~186MB)
 echo   - 从 Chromium 源码仓库检出 V8 JS 引擎 (~800MB)
 echo   - 从 boost.org 下载 Boost 1.72.0 源码 (~170MB)
@@ -260,7 +309,7 @@ echo.
 echo *** 首次构建预计 1-2 小时, 请耐心等待 ***
 echo.
 
-cd /d "%~dp0build_tools"
+cd /d "%PROJECT_ROOT%\build_tools"
 
 :: 优先使用 configure.py (全自动)
 if exist "scripts\configure.py" (
@@ -290,26 +339,30 @@ goto BUILD_ERROR
 :CHECK_RESULT
 if !errorlevel! neq 0 goto BUILD_ERROR
 
-cd /d "%~dp0"
+:BUILD_SKIP
+cd /d "%PROJECT_ROOT%"
 
 echo.
 echo ================================================================
-echo   [√] 安装成功!
+echo   [√] 安装完成!
 echo ================================================================
 echo.
 echo 运行时目录:
-echo   %CD%\%MAIN_DIR%\desktop-apps\win-linux\build\win_64\
+echo   %PROJECT_ROOT%\%MAIN_DIR%\desktop-apps\win-linux\build\win_64\
 echo.
 echo 直接启动:
 echo   "%MAIN_DIR%\desktop-apps\win-linux\build\win_64\DesktopEditors.exe"
 echo.
-echo 或直接双击运行 DesktopEditors.exe
+echo 如果缓存文件不完整导致启动失败:
+echo   1. 删除 build_tools\config 文件
+echo   2. 确保缓存目录 "%CACHE_DIR%" 存在且内容完整
+echo   3. 重新运行 install.bat
 echo.
 echo ================================================================
 goto END
 
 :BUILD_ERROR
-cd /d "%~dp0"
+cd /d "%PROJECT_ROOT%"
 echo.
 echo ================================================================
 echo   [X] 构建失败
@@ -318,7 +371,9 @@ echo.
 echo 常见问题:
 echo.
 echo 1. 网络下载失败 (最可能)
-echo    - 设置代理:
+echo    - 获取缓存的工程目录: %CACHE_DIR%
+echo    - 从有缓存的同事那里复制
+echo    - 或设置代理:
 echo      set HTTP_PROXY=http://localhost:11809
 echo      set HTTPS_PROXY=http://localhost:11809
 echo    - 然后重新运行 install.bat
