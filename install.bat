@@ -9,6 +9,12 @@ set "PROJECT_ROOT=%~dp0"
 set "PROJECT_ROOT=%PROJECT_ROOT:~0,-1%"
 set "CACHE_DIR=%PROJECT_ROOT%\..\custom-office-client-win-big"
 
+:: ============================================================
+:: Check for -y flag (non-interactive mode)
+:: ============================================================
+set "AUTO_YES=0"
+if /i "%~1"=="-y" set "AUTO_YES=1"
+
 echo.
 echo ================================================================
 echo   custom-office-client-win - Setup Script
@@ -143,7 +149,7 @@ echo [OK] Qt 5.15.2 - !QT_DIR!
 echo.
 if "!HAS_ERROR!"=="1" (
     echo [ERROR] Missing required tools, please install all dependencies.
-    pause
+    if "!AUTO_YES!"=="0" pause
     exit /b 1
 )
 
@@ -403,8 +409,8 @@ echo 4. Missing Python modules
 echo    - pip install -r build_tools\scripts\requirements.txt
 echo.
 echo ================================================================
-pause
+if "!AUTO_YES!"=="0" pause
 exit /b 1
 
 :END
-pause
+if "!AUTO_YES!"=="0" pause
