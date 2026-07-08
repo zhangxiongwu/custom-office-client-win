@@ -137,6 +137,7 @@ rust-toolchain.*
 **/rust-toolchain.*
 
 # --- 嵌入式 Git 子仓库目录 (由 install.bat 恢复) ---
+/DesktopEditors/
 /DesktopEditors-v8.2.2/core/
 /DesktopEditors-v8.2.2/desktop-sdk/
 /DesktopEditors-v8.2.2/dictionaries/
