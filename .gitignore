@@ -1,10 +1,15 @@
-# Nestjs specific
+# ============================================================
+# Gitignore for ONLYOFFICE Desktop Editors (custom-office-client)
+# 忽略大文件(>100MB)及构建产物，通过 install.bat 自动恢复
+# ============================================================
+
+# --- Node.js / NestJS ---
 /dist
 /node_modules
 /build
 /tmp
 
-# Logs
+# --- Logs ---
 logs
 *.log
 npm-debug.log*
@@ -13,12 +18,127 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
-# dotenv environment variable files
+# --- 环境变量 ---
 .env
 .env.development
 .env.test
 .env.production
 
-# temp directory
+# --- 临时目录 ---
 .temp
 .tmp
+
+# ============================================================
+# 以下是构建产物和第三方大文件（需通过 install.bat 下载）
+# ============================================================
+
+# --- CEF (Chromium Embedded Framework) 大文件 (~186MB each) ---
+**/libcef.dll
+
+# --- V8 JavaScript 引擎 —— 整个3dParty目录的编译产物 ---
+# 忽略所有 V8 相关的构建输出目录
+core/Common/3dParty/v8/
+core/Common/3dParty/v8_89/
+DesktopEditors-v8.2.2/core/Common/3dParty/v8/
+DesktopEditors-v8.2.2/core/Common/3dParty/v8_89/
+**/core/Common/3dParty/v8/
+**/core/Common/3dParty/v8_89/
+
+# 如果有 core 下的 v8 目录（符号链接指向的）
+core/Common/3dParty/v8/
+core/Common/3dParty/v8_89/
+
+# --- CEF 完整目录（包含大二进制文件） ---
+core/Common/3dParty/cef/
+DesktopEditors-v8.2.2/core/Common/3dParty/cef/
+**/core/Common/3dParty/cef/
+
+# --- 预编译的桌面运行时输出（整个build目录） ---
+desktop-apps/win-linux/build/
+DesktopEditors-v8.2.2/desktop-apps/win-linux/build/
+**/desktop-apps/win-linux/build/
+
+# --- core 构建输出 ---
+core/build/
+DesktopEditors-v8.2.2/core/build/
+**/core/build/
+
+# --- 预编译头文件 (.pch) ---
+*.pch
+
+# --- 静态库文件 (.lib) - 编译产物 ---
+*.lib
+
+# --- PDB 调试符号文件（很大） ---
+*.pdb
+
+# --- 大型 Git pack 文件 ---
+*.pack
+
+# --- 各种构建临时目录 ---
+core_build/
+**/core_build/
+out.gn/
+**/out.gn/
+
+# --- 第三方压缩包 ---
+*.7z
+*.tar.gz
+*.tar.xz
+*.tar.bz2
+
+# --- boost 完整目录 ---
+core/Common/3dParty/boost/
+DesktopEditors-v8.2.2/core/Common/3dParty/boost/
+**/core/Common/3dParty/boost/
+
+# --- ICU 等第三方库 ---
+core/Common/3dParty/icu/
+DesktopEditors-v8.2.2/core/Common/3dParty/icu/
+**/core/Common/3dParty/icu/
+
+core/Common/3dParty/openssl/
+DesktopEditors-v8.2.2/core/Common/3dParty/openssl/
+**/core/Common/3dParty/openssl/
+
+core/Common/3dParty/curl/
+DesktopEditors-v8.2.2/core/Common/3dParty/curl/
+**/core/Common/3dParty/curl/
+
+# --- Qt 运行时 DLL (属于已安装Qt，不需要提交) ---
+*.dll
+!build_tools/**/*.dll
+
+# --- Visual Studio 临时文件 ---
+*.sdf
+*.opensdf
+*.suo
+*.user
+*.filters
+*.VC.db
+*.VC.opendb
+*.sln.docstates
+
+# --- 其他大型编译产物 ---
+*.a
+*.so
+*.dylib
+*.o
+*.obj
+*.exe
+**/out/Release/
+**/out/Debug/
+**/out.gn/
+
+# --- Rust toolchain (V8依赖) ---
+rust-toolchain/
+**/rust-toolchain/
+rust-toolchain.*
+**/rust-toolchain.*
+
+# --- 各种缓存和临时文件 ---
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db
