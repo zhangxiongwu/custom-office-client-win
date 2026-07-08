@@ -136,6 +136,16 @@ rust-toolchain/
 rust-toolchain.*
 **/rust-toolchain.*
 
+# --- 嵌入式 Git 子仓库目录 (由 install.bat 恢复) ---
+/DesktopEditors-v8.2.2/core/
+/DesktopEditors-v8.2.2/desktop-sdk/
+/DesktopEditors-v8.2.2/dictionaries/
+/DesktopEditors-v8.2.2/sdkjs/
+/DesktopEditors-v8.2.2/web-apps/
+/build_tools/
+/core-htmlrender/
+/core-temp/
+
 # --- 各种缓存和临时文件 ---
 __pycache__/
 *.pyc
