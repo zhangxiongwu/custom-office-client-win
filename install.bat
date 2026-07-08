@@ -1,10 +1,9 @@
 @echo off
 setlocal enabledelayedexpansion
-chcp 65001 >nul
-title custom-office-client-win - 环境安装
+title custom-office-client-win - Project Setup
 
 :: ============================================================
-:: 获取脚本所在目录 (工程根目录)
+:: Get script root directory (project root)
 :: ============================================================
 set "PROJECT_ROOT=%~dp0"
 set "PROJECT_ROOT=%PROJECT_ROOT:~0,-1%"
@@ -12,76 +11,87 @@ set "CACHE_DIR=%PROJECT_ROOT%\..\custom-office-client-win-big"
 
 echo.
 echo ================================================================
-echo   custom-office-client-win 初始环境安装脚本
-echo   ONLYOFFICE Desktop Editors v8.2.2 (内核 v9.2.1)
+echo   custom-office-client-win - Setup Script
+echo   ONLYOFFICE Desktop Editors v8.2.2 (core v9.2.1)
 echo ================================================================
 echo.
-echo   工程目录: %PROJECT_ROOT%
-echo   缓存目录: %CACHE_DIR%
+echo   Project Root: %PROJECT_ROOT%
+echo   Cache  Dir:   %CACHE_DIR%
 echo.
-echo 此脚本将完成以下操作:
-echo   1. 检查开发环境 (Git / Python / Node.js / MSVC / Qt)
-echo   2. 初始化 Git 子模块
-echo   3. 从本地缓存恢复被 .gitignore 忽略的大文件 (优先)
-echo   4. 如果缓存不存在则从网络下载 + 编译
-echo   5. 部署可运行的文件
+echo This script will:
+echo   1. Check development environment (Git, Python, Node.js, MSVC, Qt)
+echo   2. Initialize Git submodules
+echo   3. Restore large files from local cache (optional)
+echo   4. Install dependencies and configure build
+echo   5. Build all source code
 echo.
 
 :: ============================================================
-:: 代理 (如需代理，取消下面两行注释)
+:: Proxy (uncomment to enable)
 :: ============================================================
 :: set HTTP_PROXY=http://localhost:11809
 :: set HTTPS_PROXY=http://localhost:11809
 
 if not "%HTTP_PROXY%"=="" (
-    echo [代理] HTTP_PROXY=%HTTP_PROXY%
-    echo [代理] HTTPS_PROXY=%HTTPS_PROXY%
+    echo [Proxy] HTTP_PROXY=%HTTP_PROXY%
+    echo [Proxy] HTTPS_PROXY=%HTTPS_PROXY%
     echo.
 )
 
 :: ============================================================
-:: 步骤1: 环境检查
+:: Step 1: Check environment
 :: ============================================================
-echo [1/6] 环境检查
+echo [1/6] Checking environment
 echo ------------------------------------------------------------
 
 set "HAS_ERROR=0"
 
-:: Git
-where git >nul 2>&1
-if !errorlevel! neq 0 (
-    echo [X] Git 未安装  -  https://git-scm.com/download/win
-    set "HAS_ERROR=1"
-) else (
-    echo [√] Git
-)
+:: ---- Git ----
+where git >nul 2>nul
+if !errorlevel! neq 0 goto GIT_MISSING
+echo [OK] Git
+goto CHECK_PYTHON
 
-:: Python 3
-where python >nul 2>&1
-if !errorlevel! neq 0 (
-    echo [X] Python 未安装 (需要 3.8+)  -  https://www.python.org/downloads/
-    set "HAS_ERROR=1"
-) else (
-    for /f "tokens=*" %%i in ('python --version 2^>^&1') do echo [√] %%i
-)
+:GIT_MISSING
+echo [X] Git not found
+echo     Download: https://git-scm.com/download/win
+set "HAS_ERROR=1"
 
-:: Node.js
-where node >nul 2>&1
-if !errorlevel! neq 0 (
-    echo [!] Node.js 未安装 (JS 构建需要)  -  https://nodejs.org/
-) else (
-    for /f "tokens=*" %%i in ('node --version 2^>^&1') do echo [√] Node.js %%i
-)
+:: ---- Python 3 ----
+:CHECK_PYTHON
+where python >nul 2>nul
+if !errorlevel! neq 0 goto PY_MISSING
+echo [OK] Python found
+goto CHECK_NODE
 
-:: curl (Windows 10+ 自带)
-where curl >nul 2>&1
-if !errorlevel! neq 0 (
-    echo [!] curl 未安装
-) else (
-    echo [√] curl
-)
+:PY_MISSING
+echo [X] Python not found (3.8+ required)
+echo     Download: https://www.python.org/downloads/
+set "HAS_ERROR=1"
 
-:: MSVC 编译器
+:: ---- Node.js ----
+:CHECK_NODE
+where node >nul 2>nul
+if !errorlevel! neq 0 goto NODE_MISSING
+echo [OK] Node.js found
+goto CHECK_CURL
+
+:NODE_MISSING
+echo [!] Node.js not found (required for JS build)
+echo     Download: https://nodejs.org/
+
+:: ---- curl ----
+:CHECK_CURL
+where curl >nul 2>nul
+if !errorlevel! neq 0 goto CURL_MISSING
+echo [OK] curl
+goto CHECK_MSVC
+
+:CURL_MISSING
+echo [!] curl not found
+
+:: ---- MSVC compiler ----
+:CHECK_MSVC
 set "VCVARS_FOUND=0"
 set "VCVARS_VER="
 for %%v in (
@@ -100,15 +110,17 @@ for %%v in (
         set "VCVARS_VER=%%~v"
     )
 )
-if "!VCVARS_FOUND!"=="1" (
-    echo [√] MSVC 编译器 - !VCVARS_VER!
-) else (
-    echo [!] MSVC 编译器未找到 (VS 2019+)
-    echo     安装 Visual Studio 2019+ 的 "使用C++的桌面开发" 工作负载
-    echo     下载: https://visualstudio.microsoft.com/downloads/
-)
+if "!VCVARS_FOUND!"=="1" goto MSVC_FOUND
+echo [!] MSVC compiler not found (VS 2019+)
+echo     Install Visual Studio 2019+ with "Desktop development with C++" workload
+echo     See: https://visualstudio.microsoft.com/downloads/
+goto CHECK_QT
 
-:: Qt 5.15.2
+:MSVC_FOUND
+echo [OK] MSVC compiler - !VCVARS_VER!
+
+:: ---- Qt 5.15.2 ----
+:CHECK_QT
 set "QT_DIR="
 for %%d in (
     "C:\Qt\5.15.2\msvc2019_64"
@@ -116,247 +128,250 @@ for %%d in (
 ) do (
     if exist "%%~d\bin\qmake.exe" set "QT_DIR=%%~d"
 )
-if not "!QT_DIR!"=="" (
-    echo [√] Qt 5.15.2 - !QT_DIR!
-) else (
-    echo [!] Qt 5.15.2 未安装
-    echo     pip install aqtinstall
-    echo     aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -O C:\Qt
-    echo     或访问: https://www.qt.io/download-open-source
-    set "HAS_ERROR=1"
-)
+if not "!QT_DIR!"=="" goto QT_FOUND
+echo [!] Qt 5.15.2 not found
+echo     pip install aqtinstall
+echo     aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -O C:\Qt
+echo     Official: https://www.qt.io/download-open-source
+set "HAS_ERROR=1"
+goto CHECK_RESULT_STEP1
 
+:QT_FOUND
+echo [OK] Qt 5.15.2 - !QT_DIR!
+
+:CHECK_RESULT_STEP1
 echo.
 if "!HAS_ERROR!"=="1" (
-    echo [错误] 缺少必需依赖, 请安装后重新运行.
+    echo [ERROR] Missing required tools, please install all dependencies.
     pause
     exit /b 1
 )
 
-echo [√] 环境检查通过!
+echo [OK] All environment checks passed!
 echo.
 
 :: ============================================================
-:: 步骤2: Git 子模块初始化
+:: Step 2: Initialize Git submodules
 :: ============================================================
-echo [2/6] Git 子模块初始化
+echo [2/6] Initializing Git submodules
 echo ------------------------------------------------------------
 
 set "MAIN_DIR=DesktopEditors-v8.2.2"
 
-if exist "%PROJECT_ROOT%\%MAIN_DIR%\.gitmodules" (
-    pushd "%PROJECT_ROOT%\%MAIN_DIR%"
-    echo 拉取子模块 (core, sdkjs, web-apps, desktop-apps, desktop-sdk, dictionaries)...
+if exist "%PROJECT_ROOT%\%MAIN_DIR%\.gitmodules" goto DO_SUBMODULES
+echo [!] .gitmodules not found at %MAIN_DIR%\, skipping submodule init
+echo     If this is a fresh clone, verify the repo includes all submodules.
+goto END_STEP2
 
-    git submodule update --init --recursive
+:DO_SUBMODULES
+pushd "%PROJECT_ROOT%\%MAIN_DIR%"
+echo Fetching submodules (core, sdkjs, web-apps, desktop-apps, desktop-sdk, dictionaries)...
 
-    if !errorlevel! neq 0 (
-        echo [警告] 子模块更新有错误, 将尝试继续...
-    ) else (
-        echo [√] 子模块已就绪
-    )
-    popd
+git submodule update --init --recursive
+
+if !errorlevel! neq 0 (
+    echo [ERROR] Submodule update failed, please retry manually...
 ) else (
-    echo [!] 未找到 %MAIN_DIR%\.gitmodules, 跳过子模块初始化
-    echo     如果这是首次克隆, 请确认仓库包含所有子模块.
+    echo [OK] Submodules are up to date
 )
+popd
 
+:END_STEP2
 echo.
 
 :: ============================================================
-:: 步骤3: 从本地缓存恢复大文件
+:: Step 3: Restore large files from local cache
 :: ============================================================
-echo [3/6] 从本地缓存恢复大文件
+echo [3/6] Restoring large files from local cache
 echo ------------------------------------------------------------
 
-if exist "%CACHE_DIR%" (
-    echo 缓存目录已找到: %CACHE_DIR%
-    echo 正在恢复被 .gitignore 忽略的大文件...
-    echo.
-    echo 缓存目录内容:
-    dir /s "%CACHE_DIR%" 2>nul | findstr /i "ファイル 个文件"
-    echo.
-    echo 使用 robocopy 同步缓存到工程目录...
-    robocopy "%CACHE_DIR%" "%PROJECT_ROOT%" /E /NP /NDL /R:1 /W:1
-    echo.
-    echo [√] 大文件已从本地缓存恢复!
-) else (
-    echo [警告] 未找到本地缓存目录: %CACHE_DIR%
-    echo.
-    echo 缓存目录用于存放预先编译好的大文件 (>100MB):
-    echo   - V8 JavaScript 引擎编译产物 (~3GB)
-    echo   - CEF libcef.dll (~186MB)
-    echo   - Boost 库 (~170MB)
-    echo   - 预编译头文件 (.pch)
-    echo   - 静态库文件 (.lib)
-    echo   - 调试符号 (.pdb)
-    echo.
-    echo 如果你有其他同事编译好的缓存目录, 请将其复制到:
-    echo   %CACHE_DIR%
-    echo.
-    echo 否则将从网络下载和编译 (耗时 1-2 小时)...
-    echo.
-)
+if exist "%CACHE_DIR%" goto DO_CACHE_RESTORE
+echo [WARN] Cache directory not found: %CACHE_DIR%
+echo.
+echo This directory holds pre-built large files (more than 100MB):
+echo   - V8 JavaScript engine prebuilt (~3GB)
+echo   - CEF libcef.dll (~186MB)
+echo   - Boost libraries (~170MB)
+echo   - Precompiled headers (.pch)
+echo   - Static libraries (.lib)
+echo   - Debug symbols (.pdb)
+echo.
+echo If you have a pre-synced cache copy, place it at:
+echo   %CACHE_DIR%
+echo.
+echo Otherwise, files will be downloaded and compiled from source (1-2 hrs)...
+echo.
+goto END_STEP3
 
+:DO_CACHE_RESTORE
+echo Cache directory found: %CACHE_DIR%
+echo Restoring large files ignored by .gitignore...
+echo.
+echo Syncing cache to project directory with robocopy...
+robocopy "%CACHE_DIR%" "%PROJECT_ROOT%" /E /NP /NDL /NFL /NJH /NJS /R:1 /W:1
+echo [OK] Large files restored from cache!
+
+:END_STEP3
 echo.
 
 :: ============================================================
-:: 步骤4: 安装 Python/Node 依赖
+:: Step 4: Install Python/Node dependencies
 :: ============================================================
-echo [4/6] 安装脚本依赖
+echo [4/6] Installing script dependencies
 echo ------------------------------------------------------------
 
-:: Python 依赖
+:: Python dependencies
 if exist "%PROJECT_ROOT%\build_tools\scripts\requirements.txt" (
-    echo 安装 Python 构建依赖...
+    echo Installing Python packages...
     python -m pip install -r "%PROJECT_ROOT%\build_tools\scripts\requirements.txt" -q
-    echo [√] Python 依赖已安装
+    echo [OK] Python packages installed
 ) else (
-    echo [!] 未找到 build_tools\scripts\requirements.txt
+    echo [!] build_tools\scripts\requirements.txt not found
 )
 
-:: Node.js 依赖
-if exist "%PROJECT_ROOT%\%MAIN_DIR%\sdkjs\build\package.json" (
-    pushd "%PROJECT_ROOT%\%MAIN_DIR%\sdkjs\build"
-    echo 安装 sdkjs Node.js 依赖...
-    call npm install --silent
-    popd
-    echo [√] sdkjs Node.js 依赖已安装
-)
+:: Node.js dependencies
+if exist "%PROJECT_ROOT%\%MAIN_DIR%\sdkjs\build\package.json" goto DO_SDKJS
+goto CHECK_WEBAPPS
 
-if exist "%PROJECT_ROOT%\%MAIN_DIR%\web-apps\vendor\framework7-react\package.json" (
-    pushd "%PROJECT_ROOT%\%MAIN_DIR%\web-apps\vendor\framework7-react"
-    echo 安装 web-apps Node.js 依赖...
-    call npm install --silent
-    popd
-    echo [√] web-apps Node.js 依赖已安装
-)
+:DO_SDKJS
+pushd "%PROJECT_ROOT%\%MAIN_DIR%\sdkjs\build"
+echo Installing sdkjs Node.js packages...
+call npm install --silent
+popd
+echo [OK] sdkjs Node.js packages installed
 
+:CHECK_WEBAPPS
+if exist "%PROJECT_ROOT%\%MAIN_DIR%\web-apps\vendor\framework7-react\package.json" goto DO_WEBAPPS
+goto END_STEP4
+
+:DO_WEBAPPS
+pushd "%PROJECT_ROOT%\%MAIN_DIR%\web-apps\vendor\framework7-react"
+echo Installing web-apps Node.js packages...
+call npm install --silent
+popd
+echo [OK] web-apps Node.js packages installed
+
+:END_STEP4
 echo.
 
 :: ============================================================
-:: 步骤5: 配置构建参数
+:: Step 5: Configure build parameters
 :: ============================================================
-echo [5/6] 配置构建参数
+echo [5/6] Configuring build parameters
 echo ------------------------------------------------------------
 
-if not exist "%PROJECT_ROOT%\build_tools\config" (
-    echo 创建默认构建配置 (build_tools\config)...
+if not exist "%PROJECT_ROOT%\build_tools\config" goto CREATE_CONFIG
+echo [OK] Config file already exists
+goto END_STEP5
 
-    :: 检测 VS 版本
-    set "VS_VER=2019"
-    if not "!VCVARS_VER!"=="" (
-        echo !VCVARS_VER! | findstr /i "2022" >nul && set "VS_VER=2022"
-    )
+:CREATE_CONFIG
+echo Creating default build config (build_tools\config)...
 
-    (
-        echo update="0"
-        echo branch="v8.2.2"
-        echo clean="0"
-        echo module="desktop"
-        echo develop="0"
-        echo beta="0"
-        echo platform="win_64"
-        echo qt-dir="C:\Qt\5.15.2"
-        echo sql-type="postgres"
-        echo db-port="5432"
-        echo db-name="onlyoffice"
-        echo db-user="onlyoffice"
-        echo db-pass="onlyoffice"
-        echo no-apps="0"
-        echo git-protocol="auto"
-        echo sdkjs-plugin="default"
-        echo vs-version="!VS_VER!"
-        echo siteUrl="127.0.0.1"
-        echo multiprocess="1"
-        echo sysroot="0"
-    ) > "%PROJECT_ROOT%\build_tools\config"
-
-    echo [√] 构建配置已创建 (VS !VS_VER!)
-) else (
-    echo [√] 构建配置已存在
+set "VS_VER=2019"
+if not "!VCVARS_VER!"=="" (
+    echo !VCVARS_VER! | findstr /i "2022" >nul && set "VS_VER=2022"
 )
 
+(
+    echo update="0"
+    echo branch="v8.2.2"
+    echo clean="0"
+    echo module="desktop"
+    echo develop="0"
+    echo beta="0"
+    echo platform="win_64"
+    echo qt-dir="C:\Qt\5.15.2"
+    echo sql-type="postgres"
+    echo db-port="5432"
+    echo db-name="onlyoffice"
+    echo db-user="onlyoffice"
+    echo db-pass="onlyoffice"
+    echo no-apps="0"
+    echo git-protocol="auto"
+    echo sdkjs-plugin="default"
+    echo vs-version="!VS_VER!"
+    echo siteUrl="127.0.0.1"
+    echo multiprocess="1"
+    echo sysroot="0"
+) > "%PROJECT_ROOT%\build_tools\config"
+
+echo [OK] Config file created (VS !VS_VER!)
+
+:END_STEP5
 echo.
 
 :: ============================================================
-:: 步骤6: 构建 (下载依赖 + 编译)
+:: Step 6: Build (download + compile)
 :: ============================================================
-echo [6/6] 构建
+echo [6/6] Building
 echo ------------------------------------------------------------
 echo.
 
-:: 检查缓存是否已恢复关键大文件
+:: Check if cache has restored key files
 set "CACHE_VALID=0"
 if exist "%PROJECT_ROOT%\%MAIN_DIR%\desktop-apps\win-linux\build\win_64\libcef.dll" set "CACHE_VALID=1"
 
-if "!CACHE_VALID!"=="1" (
-    echo [√] 缓存文件已就位, 跳过完整编译.
-    echo.
-    echo 如果运行时遇到 DLL 缺失, 请重新运行 install.bat 并选择完整构建.
-    echo.
-    goto BUILD_SKIP
-)
+if "!CACHE_VALID!"=="1" goto USE_CACHE
 
-echo 缓存未完全就位, 构建系统将自动:
-echo   - 从 GitHub ONLYOFFICE-data 仓库下载 CEF 预编译包 (~186MB)
-echo   - 从 Chromium 源码仓库检出 V8 JS 引擎 (~800MB)
-echo   - 从 boost.org 下载 Boost 1.72.0 源码 (~170MB)
-echo   - 从 GitHub 下载 ICU, OpenSSL, libcurl 等依赖
-echo   - 编译所有 C++ 代码 (core + 格式库)
-echo   - 编译 JavaScript SDK (sdkjs + web-apps)
+echo Starting first-time build:
+echo   - Download CEF prebuilt from GitHub ONLYOFFICE-data (~186MB)
+echo   - Download V8 JS engine from Chromium source (~800MB)
+echo   - Download Boost 1.72.0 source from boost.org (~170MB)
+echo   - Download ICU, OpenSSL, libcurl and other 3rd-party libs
+echo   - Compile C++ code (core + format engine)
+echo   - Build JavaScript SDK (sdkjs + web-apps)
 echo.
-echo *** 首次构建预计 1-2 小时, 请耐心等待 ***
+echo *** First build may take 1-2 hours, please be patient ***
 echo.
 
 cd /d "%PROJECT_ROOT%\build_tools"
 
-:: 优先使用 configure.py (全自动)
+:: Try configure.py first (fully automatic)
 if exist "scripts\configure.py" (
-    echo -- 执行 configure.py (全自动构建) --
+    echo -- Running configure.py (full auto-build) --
     python scripts/configure.py
     goto CHECK_RESULT
 )
 
-:: 回退: 分步构建
-if exist "scripts\build_sln.py" (
-    echo -- 步骤 a: 编译 C++ 核心 --
-    python scripts/build_sln.py
-    if !errorlevel! neq 0 goto BUILD_ERROR
-
-    echo -- 步骤 b: 编译 JavaScript SDK --
-    python scripts/build_js.py
-    if !errorlevel! neq 0 goto BUILD_ERROR
-
-    echo -- 步骤 c: 部署 --
-    python scripts/deploy.py
-    goto CHECK_RESULT
-)
-
-echo [错误] 未找到构建脚本 (build_tools\scripts\configure.py 或 build_sln.py)
+:: Fallback: step-by-step build
+if exist "scripts\build_sln.py" goto STEP_BUILD
+echo [ERROR] Build scripts not found (build_tools\scripts\configure.py or build_sln.py)
 goto BUILD_ERROR
+
+:STEP_BUILD
+echo -- Step a: Compile C++ code --
+python scripts/build_sln.py
+if !errorlevel! neq 0 goto BUILD_ERROR
+
+echo -- Step b: Build JavaScript SDK --
+python scripts/build_js.py
+if !errorlevel! neq 0 goto BUILD_ERROR
+
+echo -- Step c: Package --
+python scripts/deploy.py
+goto CHECK_RESULT
 
 :CHECK_RESULT
 if !errorlevel! neq 0 goto BUILD_ERROR
 
-:BUILD_SKIP
+:USE_CACHE
 cd /d "%PROJECT_ROOT%"
 
 echo.
 echo ================================================================
-echo   [√] 安装完成!
+echo   [OK] Build complete!
 echo ================================================================
 echo.
-echo 运行时目录:
+echo Output directory:
 echo   %PROJECT_ROOT%\%MAIN_DIR%\desktop-apps\win-linux\build\win_64\
 echo.
-echo 直接启动:
+echo Run:
 echo   "%MAIN_DIR%\desktop-apps\win-linux\build\win_64\DesktopEditors.exe"
 echo.
-echo 如果缓存文件不完整导致启动失败:
-echo   1. 删除 build_tools\config 文件
-echo   2. 确保缓存目录 "%CACHE_DIR%" 存在且内容完整
-echo   3. 重新运行 install.bat
+echo If the app crashes or you need to rebuild:
+echo   1. Delete build_tools\config
+echo   2. Remove or update the cache directory "%CACHE_DIR%"
+echo   3. Re-run install.bat
 echo.
 echo ================================================================
 goto END
@@ -365,27 +380,26 @@ goto END
 cd /d "%PROJECT_ROOT%"
 echo.
 echo ================================================================
-echo   [X] 构建失败
+echo   [X] Build failed
 echo ================================================================
 echo.
-echo 常见问题:
+echo Debug tips:
 echo.
-echo 1. 网络下载失败 (最可能)
-echo    - 获取缓存的工程目录: %CACHE_DIR%
-echo    - 从有缓存的同事那里复制
-echo    - 或设置代理:
+echo 1. Download failure (network)
+echo    - Obtain a full build cache: %CACHE_DIR%
+echo    - Copy or sync the cache, then retry
+echo    - Or set a proxy and retry:
 echo      set HTTP_PROXY=http://localhost:11809
 echo      set HTTPS_PROXY=http://localhost:11809
-echo    - 然后重新运行 install.bat
 echo.
-echo 2. Qt 路径不存在
-echo    - 确保 Qt 5.15.2 已安装, 或修改 build_tools\config 中的 qt-dir
+echo 2. Qt path issues
+echo    - Verify Qt 5.15.2 is installed, or edit qt-dir in build_tools\config
 echo.
-echo 3. MSVC 编译器不匹配
-echo    - 确保 Visual Studio 2019/2022 包含 "使用C++的桌面开发"
-echo    - 或修改 build_tools\config 中的 vs-version
+echo 3. MSVC compiler mismatch
+echo    - Ensure Visual Studio 2019/2022 includes "Desktop development with C++"
+echo    - Or adjust vs-version in build_tools\config
 echo.
-echo 4. Python 模块缺失
+echo 4. Missing Python modules
 echo    - pip install -r build_tools\scripts\requirements.txt
 echo.
 echo ================================================================
